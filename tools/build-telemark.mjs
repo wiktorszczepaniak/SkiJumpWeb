@@ -69,6 +69,27 @@ try {
   fs.writeFileSync(link,updated);
   patchMenu(cwd);
   patchOnline(cwd);
+  // TV21: identical workflow to the approved TV PNG package. No geometric substitute.
+  const ceremonyZip=path.join(root,'ceremony-assets.zip');
+  if(!fs.existsSync(ceremonyZip))throw Error('TV21: upload ceremony-assets.zip to the tv20-ceremonies branch root; keep current LIVE release unchanged.');
+  const ceremonyBytes=fs.readFileSync(ceremonyZip);
+  if(ceremonyBytes.length!==4417015||createHash('sha256').update(ceremonyBytes).digest('hex')!=='d3fa1eaa2100458203a2ae0b6f0dd3aa5b0de64d73d6b72dbd5eb3aa130cc2bd')throw Error('TV21: approved ceremony package hash mismatch');
+  const ceremonyDir=path.join(cwd,'public','ceremony-assets');
+  fs.mkdirSync(ceremonyDir,{recursive:true});
+  const ceremonyManifest=JSON.parse(execFileSync('unzip',['-p',ceremonyZip,'manifest.json'],{encoding:'utf8'}));
+  if(ceremonyManifest.version!==1||ceremonyManifest.width!==1448||ceremonyManifest.height!==1086)throw Error('Invalid ceremony layout');
+  const pngNames=new Set();
+  for(const name of ['medal','cup']){
+    const scene=ceremonyManifest.scenes[name];
+    if(scene.base!==name+'-base.png'||scene.plate!==name+'-plate.png'||scene.sprites.length!==3||scene.labels.length!==3)throw Error('Invalid ceremony scene '+name);
+    pngNames.add(scene.base);pngNames.add(scene.plate);
+    for(let i=0;i<3;i++){const s=scene.sprites[i];if(s.file!==name+'-'+(i+1)+'.png'||s.mask!==name+'-'+(i+1)+'-mask.png')throw Error('Invalid ceremony sprite');pngNames.add(s.file);pngNames.add(s.mask);}
+  }
+  for(const name of pngNames){const data=execFileSync('unzip',['-p',ceremonyZip,name],{maxBuffer:5*1024*1024});if(data.length<24||data.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('Invalid ceremony PNG '+name);if(name.endsWith('-base.png')&&(data.readUInt32BE(16)!==1448||data.readUInt32BE(20)!==1086))throw Error('Invalid master size');fs.writeFileSync(path.join(ceremonyDir,name),data);}
+  fs.writeFileSync(path.join(ceremonyDir,'manifest.json'),JSON.stringify(ceremonyManifest));
+  fs.writeFileSync(path.join(cwd,'src/ui/podium-layout.ts'),'export default '+JSON.stringify(ceremonyManifest)+' as const;\n');
+  run('git',['add','-f','public/ceremony-assets']);
+  console.log('DSJ_CEREMONY_ASSETS_VERIFIED 2 approved masters, 6 sprites, 6 outfit masks');
   // Production images are exact crops from the approved artwork uploaded to this repository.
   const tvDir=path.join(cwd,'public','tv-assets');
   fs.mkdirSync(tvDir,{recursive:true});
@@ -96,6 +117,7 @@ try {
   const stage=fs.mkdtempSync(path.join(root,'dist-telemark-'));
   try{
     fs.cpSync(tvDir,path.join(stage,'tv-assets'),{recursive:true});
+    fs.cpSync(ceremonyDir,path.join(stage,'ceremony-assets'),{recursive:true});
     const kitZip=path.join(root,'music-kits.zip');
     if(fs.existsSync(kitZip)){
       const m=JSON.parse(execFileSync('unzip',['-p',kitZip,'manifest.json'],{encoding:'utf8'}));const dir=path.join(stage,'music-kits');fs.mkdirSync(dir,{recursive:true});const clips=[];
@@ -109,7 +131,7 @@ try {
     fs.copyFileSync(fileURLToPath(import.meta.url),path.join(stage,'build-telemark.mjs'));
     fs.copyFileSync(path.join(root,'tools/telemark-menu-patch.mjs'),path.join(stage,'telemark-menu-patch.mjs'));
     fs.copyFileSync(path.join(root,'tools/telemark-online-patch.mjs'),path.join(stage,'telemark-online-patch.mjs'));
-    fs.writeFileSync(path.join(stage,'telemark-build.json'),JSON.stringify({upstream:remote,commit:sha,version:JSON.parse(fs.readFileSync(path.join(cwd,'package.json'),'utf8')).version,physics:'upstream unchanged',ui:'online-tv-v20-ceremonies',goldenTests:'require original game and traces; not available'},null,2));
+    fs.writeFileSync(path.join(stage,'telemark-build.json'),JSON.stringify({upstream:remote,commit:sha,version:JSON.parse(fs.readFileSync(path.join(cwd,'package.json'),'utf8')).version,physics:'upstream unchanged',ui:'online-tv-v21-approved-ceremony-assets',goldenTests:'require original game and traces; not available'},null,2));
     fs.writeFileSync(path.join(stage,'source.html'),'<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telemark — kod źródłowy</title><h1>Telemark — kod źródłowy</h1><p>Copyright © 2026 Maciej Budzyński. GPL-3.0-or-later. Niezależny projekt inspirowany Deluxe Ski Jump 2, bez powiązania z Mediamond. Fizyka i sterowanie Telemarka nie zostały zmienione. Zmieniono menu, nazwy skoczni, dodano multiplayer, widok telewizyjny z zatwierdzonymi assetami PNG, czat i weryfikację skoków na serwerze.</p><p><a href="/telemark-source.tar.gz">Pobierz kompletny kod źródłowy tej wersji</a> · <a href="/build-telemark.mjs">Skrypt budowania</a> · <a href="/telemark-menu-patch.mjs">Modyfikacje menu</a> · <a href="/telemark-online-patch.mjs">Modyfikacje multiplayer</a> · <a href="/GPL-3.0.txt">GPL 3.0</a> · <a href="/silkscreen-OFL.txt">Licencja fontu</a></p><p>Oryginalny projekt: <a href="https://github.com/visvaya/telemark/tree/'+sha+'">Telemark '+sha+'</a>. Licencja nie obejmuje plików oryginalnego DSJ. Nie dołączamy plików EXE ani DAT.</p><p><a href="/">Wróć do gry</a></p>');
     const introFile=path.join(root,'intro.mp4');
     if(fs.existsSync(introFile)){const bytes=fs.readFileSync(introFile);if(bytes.length!==3040965||createHash('sha256').update(bytes).digest('hex')!=='044db5470fb82fd4c2f9111022983755bf167d16d8cfdc1890f9242f71a75db8')throw Error('Intro differs from approved MP4');const dir=path.join(stage,'intro');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'intro.mp4'),bytes);fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify({duration:26100,bytes:bytes.length}));console.log('DSJ_INTRO_VERIFIED 26100ms');}else console.log('DSJ_INTRO_PENDING root intro.mp4');
