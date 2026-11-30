@@ -73,7 +73,7 @@ try {
   const ceremonyZip=path.join(root,'ceremony-assets.zip');
   if(!fs.existsSync(ceremonyZip))throw Error('TV21: upload ceremony-assets.zip to the tv20-ceremonies branch root; keep current LIVE release unchanged.');
   const ceremonyBytes=fs.readFileSync(ceremonyZip);
-  if(ceremonyBytes.length!==4417015||createHash('sha256').update(ceremonyBytes).digest('hex')!=='d3fa1eaa2100458203a2ae0b6f0dd3aa5b0de64d73d6b72dbd5eb3aa130cc2bd')throw Error('TV21: approved ceremony package hash mismatch');
+  if(ceremonyBytes.length!==4416394||createHash('sha256').update(ceremonyBytes).digest('hex')!=='33374a39abaa7116631f99c2fe7890d5be91e7e1db77a8d480d3dbcc285b76a5')throw Error('TV21: approved ceremony package hash mismatch');
   const ceremonyDir=path.join(cwd,'public','ceremony-assets');
   fs.mkdirSync(ceremonyDir,{recursive:true});
   const ceremonyManifest=JSON.parse(execFileSync('unzip',['-p',ceremonyZip,'manifest.json'],{encoding:'utf8'}));
