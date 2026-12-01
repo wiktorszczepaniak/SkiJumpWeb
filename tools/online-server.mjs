@@ -50,7 +50,7 @@ const grahubaGate=(()=>{
  const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function nextPath(raw){
   if(typeof raw!=='string'||raw.length>2048||!raw.startsWith('/')||raw.startsWith('//')||/[\r\n\\]/.test(raw))return '/';
-  try{const u=new URL(raw,'http://grahuba.local');if(u.origin!=='http://grahuba.local'||u.pathname.startsWith('/__grahuba/'))return '/';return u.pathname+u.search}catch{return '/'}
+  try{const u=new URL(raw,'http://grahuba.local');if(u.origin!=='http://grahuba.local'||u.pathname.startsWith('//')||u.pathname.startsWith('/__grahuba/'))return '/';return u.pathname+u.search}catch{return '/'}
  }
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"};
  function page(res,next,status=200,message=''){
