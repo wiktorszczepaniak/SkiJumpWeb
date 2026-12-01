@@ -22,7 +22,24 @@ const expectedAudio=[
 ];
 async function preserveAudio(stage){
  const base='https://puchar-skoczni-online.onrender.com/';
- async function readRemote(file){let last;for(let attempt=0;attempt<3;attempt++){try{const res=await fetch(base+file,{signal:AbortSignal.timeout(20000),redirect:'error'});if(!res.ok)throw Error('HTTP '+res.status);return Buffer.from(await res.arrayBuffer());}catch(e){last=e;}}throw last;}
+ let accessCookie='',loginPending=null;
+ async function login(){
+  if(!process.env.GRAHUBA_ACCESS_CODE)throw Error('Missing configured access code for audio preservation');
+  if(!loginPending)loginPending=(async()=>{
+   const r=await fetch(base+'__grahuba/login',{method:'POST',body:new URLSearchParams({password:process.env.GRAHUBA_ACCESS_CODE,next:'/'}),redirect:'manual',signal:AbortSignal.timeout(20000)});
+   const cookie=r.headers.get('set-cookie')?.split(';')[0];
+   if(r.status!==303||!cookie?.startsWith('grahuba_access='))throw Error('Audio host login failed: HTTP '+r.status);
+   accessCookie=cookie;
+  })().finally(()=>{loginPending=null});
+  await loginPending;
+ }
+ async function readRemote(file){let last;for(let attempt=0;attempt<3;attempt++){try{
+   const target=new URL(file,base);if(target.origin!==new URL(base).origin)throw Error('Unexpected audio origin');
+   const options=()=>({signal:AbortSignal.timeout(20000),redirect:'error',headers:accessCookie?{Cookie:accessCookie}:{}});
+   let res=await fetch(target,options());
+   if(res.status===401){await login();res=await fetch(target,options());}
+   if(!res.ok)throw Error('HTTP '+res.status);return Buffer.from(await res.arrayBuffer());
+  }catch(e){last=e;}}throw last;}
  for(const spec of expectedAudio){
   const archivePath=path.join(root,spec.archive),localDir=path.join(out,spec.folder);
   const localArchive=fs.existsSync(archivePath)?archivePath:null;
